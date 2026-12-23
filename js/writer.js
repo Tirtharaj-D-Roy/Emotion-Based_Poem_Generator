@@ -116,14 +116,25 @@ const REASONS = {
   429: 'The free limit was reached. Wait a minute, or use the built-in poet.',
 }
 
+// ai.model may be a list. When one model is at its limit, the next one answers.
 export async function ask(ai, chat) {
+  const [model, ...others] = [ai.model || PROVIDERS[ai.provider].model].flat()
+  try {
+    return await askOne({ ...ai, model }, chat)
+  } catch (e) {
+    if (e.status !== 429 || !others.length) throw e
+    return ask({ ...ai, model: others }, chat)
+  }
+}
+
+async function askOne(ai, chat) {
   const provider = PROVIDERS[ai.provider]
   let res
   try {
     res = await fetch(`${provider.url}/chat/completions`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...(ai.key && { Authorization: `Bearer ${ai.key}` }) },
-      body: JSON.stringify({ model: ai.model || provider.model, messages: chat, temperature: 0.9, ...provider.extra }),
+      body: JSON.stringify({ model: ai.model, messages: chat, temperature: 0.9, ...provider.extra }),
       signal: AbortSignal.timeout(50000),
     })
   } catch (e) {

@@ -35,15 +35,7 @@ function readStanzas(body) {
   return count && count <= 24 && Number.isInteger(body.line) && body.line >= 0 && body.line < count ? body.stanzas : null
 }
 
-async function withModels(run) {
-  for (const [i, model] of MODELS.entries()) {
-    try {
-      return await run({ provider: 'groq', key: process.env.GROQ_API_KEY, model })
-    } catch (e) {
-      if (e.status !== 429 || i === MODELS.length - 1) throw e
-    }
-  }
-}
+const poet = () => ({ provider: 'groq', key: process.env.GROQ_API_KEY, model: MODELS })
 
 // Visitors can't act on a key problem, so they never see one.
 function explain(e) {
@@ -73,7 +65,7 @@ export async function POST(request) {
     const stanzas = readStanzas(body)
     if (!stanzas) return json({ error: 'That request was not understood.' }, 400)
     try {
-      return json({ lines: await withModels(ai => rewriteLine(ai, brief, stanzas, body.line)) })
+      return json({ lines: await rewriteLine(poet(), brief, stanzas, body.line) })
     } catch (e) {
       return json({ error: explain(e) }, 502)
     }
@@ -84,7 +76,7 @@ export async function POST(request) {
     async start(controller) {
       const send = o => controller.enqueue(encoder.encode(JSON.stringify(o) + '\n'))
       try {
-        send({ poem: await withModels(ai => writeWithAI(ai, brief, draft => send({ draft }))) })
+        send({ poem: await writeWithAI(poet(), brief, draft => send({ draft })) })
       } catch (e) {
         send({ error: explain(e) })
       }

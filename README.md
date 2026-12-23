@@ -12,7 +12,7 @@ An AI poet writes about your exact words, and has to pass a metre check before t
 
 - **Reads the feeling as you type.** A small model trained for this project finds eight emotions, shows which words gave them away, and pours them onto the page as moving ink.
 - **Takes the poem somewhere.** On the feeling map, drag from sadness to hope and the poem makes that journey.
-- **Shows its working.** Lines that break the metre or rhyme are struck out in front of you and sent back to the poet.
+- **Shows its working.** Lines that break the metre or rhyme are struck out in front of you and written again.
 - **Lets you have the last word.** Edit any line, or ask for other lines that still fit. Syllables (matras in Hindi) are counted as you type.
 - **Recites it.** A full-screen reading, line by line, with the ink moving from the first feeling to the last and an optional soft chord behind it.
 - **Lets you keep it.** Save it as an image, copy it, share it as a link or keep it on your device. You can also speak instead of type.
@@ -53,7 +53,9 @@ The key stays on the server in `api/poem.js` and is never sent to the browser. T
 | Writes from | Your own words | 126 couplets and 48 haiku, all original |
 | Privacy | Your words go to the site and to Groq | Nothing leaves your device |
 
-The AI poet's draft is measured, the exact faults are sent back ("Line 3 has 10 syllables and needs 8"), and it gets up to three tries. The best draft is kept, and any faults left are shown.
+The AI poet writes several versions of every couplet, haiku or quatrain. The metre checker throws out the ones that don't fit, and parts with nothing left are asked for again, up to three rounds. Then the model picks the versions that read best together. Any faults still left are shown.
+
+Hindi is the hardest for it. Expect a line or two to miss the metre, and edit them or ask for other lines.
 
 Under **Poet** you can also use your own Groq, Gemini or OpenAI key, or Ollama. Your own key goes from your browser straight to that service, and is forgotten when you close the page unless you ask to remember it.
 
