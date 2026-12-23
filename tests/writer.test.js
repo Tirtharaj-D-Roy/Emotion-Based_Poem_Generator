@@ -45,6 +45,13 @@ test('the best version of each part is kept, and only the weak part is asked for
   assert.ok(!sent[1].includes('versions of part 1'))
 })
 
+test('an editing pass picks the versions that belong together', async t => {
+  const other = ['a spoon on the floor', 'nobody comes to lift it', 'the fridge hums along']
+  const replies = [{ title: 'T', part1: [other.join(' / '), haiku[0].join(' / ')], part2: [haiku[1].join(' / ')] }, { pick: [2, 1] }]
+  t.mock.method(globalThis, 'fetch', async () => Response.json({ choices: [{ message: { content: JSON.stringify(replies.shift()) } }] }))
+  assert.deepEqual((await writeWithAI({ provider: 'groq', key: 'k' }, brief, () => {})).stanzas, haiku)
+})
+
 test('example lines are never passed off as new ones', async t => {
   const copied = ['three in the morning', 'all the coats turn into men', 'I count my own breath']
   t.mock.method(globalThis, 'fetch', async () => Response.json({ choices: [{ message: { content: JSON.stringify({ title: 'x', part1: [copied.join(' / ')], part2: [haiku[1].join(' / ')] }) } }] }))
