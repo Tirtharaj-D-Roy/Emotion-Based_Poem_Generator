@@ -20,11 +20,12 @@ export const LANGUAGES = {
 export const BUILT_IN = { languages: ['en', 'hi', 'es'], forms: ['couplets', 'haiku'] }
 
 export const PROVIDERS = {
-  device: { name: 'Built-in poet (no key, works offline)' },
-  groq: { name: 'Groq (free key)', url: 'https://api.groq.com/openai/v1', model: 'openai/gpt-oss-120b', keys: 'https://console.groq.com/keys', extra: { reasoning_effort: 'low' } },
-  gemini: { name: 'Google Gemini (free key)', url: 'https://generativelanguage.googleapis.com/v1beta/openai', model: 'gemini-flash-latest', keys: 'https://aistudio.google.com/apikey' },
-  openai: { name: 'OpenAI (paid key)', url: 'https://api.openai.com/v1', model: 'gpt-4.1-mini', keys: 'https://platform.openai.com/api-keys' },
-  ollama: { name: 'Ollama (on your computer)', url: 'http://localhost:11434/v1', model: 'qwen2.5:7b' },
+  site: { name: 'AI poet (nothing to set up)' },
+  device: { name: 'Built-in poet (nothing leaves this device)' },
+  groq: { name: 'Your own Groq key (free)', url: 'https://api.groq.com/openai/v1', model: 'openai/gpt-oss-120b', keys: 'https://console.groq.com/keys', extra: { reasoning_effort: 'low' } },
+  gemini: { name: 'Your own Gemini key (free)', url: 'https://generativelanguage.googleapis.com/v1beta/openai', model: 'gemini-flash-latest', keys: 'https://aistudio.google.com/apikey' },
+  openai: { name: 'Your own OpenAI key (paid)', url: 'https://api.openai.com/v1', model: 'gpt-4.1-mini', keys: 'https://platform.openai.com/api-keys' },
+  ollama: { name: 'Ollama on your computer', url: 'http://localhost:11434/v1', model: 'qwen2.5:7b' },
 }
 
 const pick = (list, random) => list.splice(Math.floor(random() * list.length), 1)[0]
@@ -110,14 +111,14 @@ export async function ask(ai, chat) {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...(ai.key && { Authorization: `Bearer ${ai.key}` }) },
       body: JSON.stringify({ model: ai.model || provider.model, messages: chat, temperature: 0.9, ...provider.extra }),
-      signal: AbortSignal.timeout(120000),
+      signal: AbortSignal.timeout(50000),
     })
   } catch (e) {
     throw new Error(e.name === 'TimeoutError' ? 'The model took too long to answer. Try again.'
       : ai.provider === 'ollama' ? 'Ollama did not answer. Check that it is running and allows this page (OLLAMA_ORIGINS).'
       : 'Could not reach the AI service. Check your connection.')
   }
-  if (!res.ok) throw new Error(REASONS[res.status] || `The AI service returned an error (${res.status}).`)
+  if (!res.ok) throw Object.assign(new Error(REASONS[res.status] || `The AI service returned an error (${res.status}).`), { status: res.status })
   return (await res.json()).choices?.[0]?.message?.content || ''
 }
 
@@ -142,7 +143,7 @@ export async function writeWithAI(ai, brief, onDraft, rounds = 3) {
     }
     const poem = readPoem(reply)
     const problems = poem ? faults(poem, brief) : ['The reply was not the JSON object asked for.']
-    onDraft({ n, problems })
+    onDraft({ n, problems, poem })
     if (poem && (!best || problems.length < best.problems.length)) best = { ...poem, problems }
     if (!problems.length) break
     chat.push({ role: 'assistant', content: reply }, {
@@ -152,6 +153,28 @@ export async function writeWithAI(ai, brief, onDraft, rounds = 3) {
   }
   if (!best) throw new Error('The model did not return a poem. Try again, or pick another model.')
   return best
+}
+
+// Offers up to three replacements for one line, dropping any that break the metre or rhyme.
+export async function rewriteLine(ai, brief, stanzas, index) {
+  const lines = stanzas.flat()
+  const chat = [messages(brief)[0], {
+    role: 'user',
+    content: `Here is a poem in ${LANGUAGES[brief.lang]}. Form: ${SHAPE[brief.form](brief.lang)}
+${lines.map((l, i) => `${i + 1}. ${l}`).join('\n')}
+Write 8 different replacements for line ${index + 1} only. Each must fit the lines around it, keep the metre and keep any rhyme.
+Reply with only a JSON object: {"lines": ["...", "..."]}`,
+  }]
+  const reply = await ask(ai, chat)
+  let found = []
+  try { found = JSON.parse(reply.slice(reply.indexOf('{'), reply.lastIndexOf('}') + 1)).lines } catch { /* handled below */ }
+  const before = check(lines, brief.form, brief.lang).problems.length
+  const fits = [...new Set((Array.isArray(found) ? found : []).map(l => String(l).trim()))]
+    .filter(l => l && l !== lines[index])
+    .map(l => ({ l, faults: check(lines.with(index, l), brief.form, brief.lang).problems.length }))
+    .filter(c => c.faults <= before).sort((a, b) => a.faults - b.faults)
+  if (!fits.length) throw new Error('None of the new lines kept the metre. Try again, or edit the line yourself.')
+  return fits.slice(0, 3).map(c => c.l)
 }
 
 export { FORMS }

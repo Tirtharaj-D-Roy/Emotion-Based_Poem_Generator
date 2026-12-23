@@ -2,9 +2,12 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Emotion-Based Poem Generator</title>
-<meta name="description" content="Write how you feel. The page reads the emotion and writes you a poem in English, Hindi, Spanish and more.">
+<meta name="description" content="Write how you feel. The page takes on the emotion and writes you a poem in English, Hindi, Spanish and more.">
+<meta property="og:title" content="Write how you feel. Get a poem back.">
+<meta property="og:description" content="A page that takes on your emotion and writes you a poem in English, Hindi, Spanish and more.">
+<meta name="theme-color" content="#e4e6ea">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x2='0' y2='1'%3E%3Cstop stop-color='%238aa6f0'/%3E%3Cstop offset='1' stop-color='%23ffc31f'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='8' fill='url(%23g)'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -12,29 +15,40 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<canvas id="ink" aria-hidden="true"></canvas>
+
+<div id="page">
 <header>
   <h1>Poem generator</h1>
   <nav>
-    <button type="button" class="quiet" id="open-kept">Kept poems</button>
-    <button type="button" class="quiet" id="open-ai">AI settings</button>
+    <button type="button" class="quiet" id="sound" aria-pressed="false">Sound off</button>
+    <button type="button" class="quiet" id="open-kept">Kept</button>
+    <button type="button" class="quiet" id="open-ai">Poet</button>
   </nav>
 </header>
 
 <main>
   <form id="form">
-    <label for="feeling" class="hidden">How do you feel?</label>
-    <textarea id="feeling" rows="1" maxlength="600" placeholder="How do you feel? Say it however it comes."></textarea>
-    <p id="reading" aria-live="polite"></p>
-
-    <p class="sentence">
-      Start in <select id="from" aria-label="Starting emotion"></select>
-      and <select id="to" aria-label="Where the poem ends"></select>.
-      Write it in <select id="lang" aria-label="Language"></select>
-      as <select id="shape" aria-label="Form"></select>.
-    </p>
-    <button id="write">Write my poem</button>
-    <p id="status" role="status"></p>
-    <ol id="drafts"></ol>
+    <div id="say">
+      <label for="feeling" class="hidden">How do you feel?</label>
+      <textarea id="feeling" rows="1" maxlength="600" enterkeyhint="done" placeholder="How do you feel? Say it however it comes."></textarea>
+      <div id="starters" aria-label="Examples"></div>
+      <p id="reading" aria-live="polite"></p>
+      <p class="sentence">
+        <span>Start in <select id="from" aria-label="Starting emotion"></select></span>
+        <span>and <select id="to" aria-label="Where the poem ends"></select>.</span>
+        <span>Write it in <select id="lang" aria-label="Language"></select></span>
+        <span>as <select id="shape" aria-label="Form"></select>.</span>
+      </p>
+      <div class="row">
+        <button id="write">Write my poem</button>
+        <button type="button" class="quiet" id="mic" hidden>Speak instead</button>
+      </div>
+      <p id="status" role="status"></p>
+    </div>
+    <div id="map">
+      <p class="note">Tap where the poem should go, or drag from one feeling to another.</p>
+    </div>
   </form>
 
   <section id="care" hidden>
@@ -45,42 +59,55 @@
   </section>
 
   <article id="poem" hidden>
-    <h2 id="title"></h2>
+    <h2 id="title" tabindex="-1"></h2>
     <blockquote id="epigraph"></blockquote>
     <div id="lines"></div>
-    <p id="verdict"></p>
-    <div class="actions">
-      <button type="button" id="again">Write another</button>
-      <button type="button" class="quiet" id="speak">Read aloud</button>
-      <button type="button" class="quiet" id="image">Save as image</button>
-      <button type="button" class="quiet" id="copy">Copy</button>
-      <button type="button" class="quiet" id="share">Copy link</button>
-      <button type="button" class="quiet" id="keep">Keep</button>
-      <label class="check"><input type="checkbox" id="metre"> Show the metre</label>
+    <p id="verdict" role="status"></p>
+    <div id="tools">
+      <div class="row">
+        <button type="button" id="recite">Recite it</button>
+        <button type="button" class="quiet" id="again">Write another</button>
+        <button type="button" class="quiet" id="keep">Keep</button>
+        <button type="button" class="quiet" id="image">Save as image</button>
+        <button type="button" class="quiet" id="copy">Copy</button>
+        <button type="button" class="quiet" id="share">Copy link</button>
+        <label class="check"><input type="checkbox" id="metre"> Show the metre</label>
+      </div>
+      <p class="note" id="hint"></p>
     </div>
-    <p class="note">Click any line to change it. The metre is counted again as you type.</p>
+    <button type="button" id="own" hidden>Write your own</button>
   </article>
 </main>
+</div>
 
-<dialog id="ai" aria-labelledby="ai-title">
+<dialog id="stage" aria-label="Recital">
+  <p id="spoken" aria-live="polite"></p>
+  <div class="row">
+    <button type="button" id="pause">Pause</button>
+    <button type="button" class="quiet" id="leave">Leave</button>
+  </div>
+</dialog>
+
+<dialog id="ai" class="sheet" aria-labelledby="ai-title">
   <form method="dialog">
-    <h2 id="ai-title">AI settings</h2>
-    <p>The built-in poet needs nothing. Add a language model for poems about your exact words, more languages, sonnets and free verse.</p>
+    <h2 id="ai-title">Who writes the poem?</h2>
     <label>Poet <select id="provider"></select></label>
+    <p id="about" class="note"></p>
     <div id="ai-fields">
       <label id="key-row">Key <input id="key" type="password" autocomplete="off" spellcheck="false"></label>
       <p id="key-link"></p>
       <label>Model <input id="model" spellcheck="false"></label>
-      <label class="check"><input type="checkbox" id="remember"> Remember the key on this device</label>
-      <p class="note">What you write goes from your browser straight to the service you pick. Don't save a key on a shared computer.</p>
+      <label class="check" id="remember-row"><input type="checkbox" id="remember"> Remember the key on this device</label>
     </div>
     <p id="ai-status" role="status"></p>
-    <button type="button" id="save-ai">Save</button>
-    <button class="quiet">Close</button>
+    <div class="row">
+      <button type="button" id="save-ai">Use this poet</button>
+      <button class="quiet">Close</button>
+    </div>
   </form>
 </dialog>
 
-<dialog id="kept" aria-labelledby="kept-title">
+<dialog id="kept" class="sheet" aria-labelledby="kept-title">
   <h2 id="kept-title">Kept poems</h2>
   <ul id="kept-list"></ul>
   <form method="dialog"><button class="quiet">Close</button></form>

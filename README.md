@@ -4,19 +4,21 @@ Write how you feel. The page reads the emotion, changes colour with it, and writ
 
 ![Typing a feeling turns the page the colour of that emotion](docs/feeling.jpg)
 
-It works with no key, no server and no build step. You can also connect a language model for poems about your exact words.
+An AI poet writes about your exact words, and has to pass a metre check before the poem counts. If it is busy or not set up, a built-in poet writes instead.
 
 ## What it does
 
-- **Reads the feeling as you type.** A small model trained for this project finds eight emotions and shows which words gave them away.
-- **Takes the poem somewhere.** Stay in sadness, or start there and move towards hope.
-- **Counts its own metre.** Every line is checked for syllables (or matras in Hindi) and rhyme. Click a line to rewrite it, and the count updates as you type.
-- **Lets you keep it.** Read it aloud, save it as an image, copy it, share it as a link or keep it on your device.
+- **Reads the feeling as you type.** A small model trained for this project finds eight emotions, shows which words gave them away, and pours them onto the page as moving ink.
+- **Takes the poem somewhere.** On the feeling map, drag from sadness to hope and the poem makes that journey.
+- **Shows its working.** Lines that break the metre or rhyme are struck out in front of you and sent back to the poet.
+- **Lets you have the last word.** Edit any line, or ask for other lines that still fit. Syllables (matras in Hindi) are counted as you type.
+- **Recites it.** A full-screen reading, line by line, with the ink moving from the first feeling to the last and an optional soft chord behind it.
+- **Lets you keep it.** Save it as an image, copy it, share it as a link or keep it on your device. You can also speak instead of type.
 - **Knows when not to write a poem.** If someone writes about ending their life, it shows people to call instead.
 
-| The metre, counted | Hindi | On a phone |
-|---|---|---|
-| ![A poem with syllable counts beside each line](docs/poem.jpg) | ![A Hindi poem moving from sadness to joy](docs/hindi.jpg) | ![A Spanish poem on a phone](docs/phone.jpg) |
+| Drafting | Recital |
+|---|---|
+| ![Lines that miss the metre are struck out](docs/drafting.jpg) | ![One line at a time on a full screen of ink](docs/recital.jpg) |
 
 ## Run it
 
@@ -24,7 +26,7 @@ It works with no key, no server and no build step. You can also connect a langua
 python3 -m http.server 8000
 ```
 
-Then open http://localhost:8000. Opening `index.html` directly won't work, because browsers block modules and data files on `file://`.
+Then open http://localhost:8000. The built-in poet writes there, because the AI poet needs the server function below. Opening `index.html` directly won't work, because browsers block modules and data files on `file://`.
 
 ```bash
 npm test
@@ -32,18 +34,26 @@ npm test
 
 The tests need Node 20 or newer and nothing else.
 
+## Put it online
+
+1. Import this repository on [Vercel](https://vercel.com/new). There is nothing to build.
+2. Add an environment variable called `GROQ_API_KEY` with a [free Groq key](https://console.groq.com/keys).
+3. Deploy.
+
+The key stays on the server in `api/poem.js` and is never sent to the browser. That function only accepts poem requests from its own site, limits each visitor to 6 a minute, and moves to a second Groq model when the first one reaches its free limit.
+
 ## Two poets
 
-| | Built-in poet | Language model |
+| | AI poet | Built-in poet |
 |---|---|---|
-| Needs | Nothing | A key for Groq, Gemini or OpenAI, or Ollama on your computer |
-| Languages | English, Hindi, Spanish | Those three plus Assamese, Bengali, French, German, Marathi, Punjabi, Tamil and Urdu |
-| Forms | Couplets, haiku | Those two plus sonnets and free verse |
-| Writes from | 126 couplets and 48 haiku, all original | Your own words |
+| Languages | English, Hindi, Spanish, Assamese, Bengali, French, German, Marathi, Punjabi, Tamil, Urdu | English, Hindi, Spanish |
+| Forms | Couplets, haiku, sonnets, free verse | Couplets, haiku |
+| Writes from | Your own words | 126 couplets and 48 haiku, all original |
+| Privacy | Your words go to the site and to Groq | Nothing leaves your device |
 
-The language model doesn't get the last word. Its draft is measured, the exact faults are sent back ("Line 3 has 10 syllables and needs 8"), and it gets up to three tries. The best draft is kept, and any faults left are shown.
+The AI poet's draft is measured, the exact faults are sent back ("Line 3 has 10 syllables and needs 8"), and it gets up to three tries. The best draft is kept, and any faults left are shown.
 
-Your key goes from your browser straight to the service you picked. It is forgotten when you close the page unless you ask to remember it.
+Under **Poet** you can also use your own Groq, Gemini or OpenAI key, or Ollama. Your own key goes from your browser straight to that service, and is forgotten when you close the page unless you ask to remember it.
 
 ## The emotion model
 
@@ -74,7 +84,9 @@ Couplets and sonnets may miss by one. Haiku may not.
 - The emotion model reads words, not situations. "My sister got married today" confuses it. You can always change the starting emotion.
 - Hindi typed in English letters is not read well.
 - The built-in poet has a small stock, so poems start to repeat after a while. It quotes your words but does not write about them.
-- Small local models often fail the metre check. Larger ones do better.
+- The AI poet runs on Groq's free limits, which are shared by everyone using the site.
+- The metre checker knows English, Hindi and Spanish. Poems in other languages are not checked.
+- Speaking instead of typing uses your browser's own service, which may send audio to its maker.
 - The crisis check matches phrases, so it can miss things. It is not a safety service.
 
 ## Where things are
@@ -85,6 +97,8 @@ Couplets and sonnets may miss by one. Haiku may not.
 | `js/verse.js` | Counts metre and checks rhyme |
 | `js/writer.js` | Both poets |
 | `js/bank.js` | The built-in couplets and haiku |
+| `js/ink.js`, `js/map.js`, `js/sound.js` | The moving ink, the feeling map and the chords |
+| `api/poem.js` | The server function that holds the Groq key |
 | `training/` | Rebuilds the model and the rhyme list |
 
 To retrain, install `torch datasets transformers sentencepiece wordfreq`, then run `translate.py` and `train.py` inside `training/`.
