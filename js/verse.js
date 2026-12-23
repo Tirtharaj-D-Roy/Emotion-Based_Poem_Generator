@@ -142,11 +142,12 @@ export function rhymes(one, two, lang) {
 export const measured = lang => ['en', 'hi', 'es'].includes(lang)
 
 // Checks a poem against its form. Returns one entry per line and a list of plain-language problems.
-export function check(lines, form, lang) {
+// Pass a rhyme scheme to check one part of a longer poem on its own.
+export function check(lines, form, lang, part) {
   const f = FORMS[form]
   const out = lines.map(text => ({ text, count: measured(lang) ? count(text, lang, form) : null, target: null, ok: true, rhyme: null }))
   const problems = []
-  if (f.length && lines.length !== f.length) problems.push(`The poem has ${lines.length} lines and needs exactly ${f.length}.`)
+  if (f.length && !part && lines.length !== f.length) problems.push(`The poem has ${lines.length} lines and needs exactly ${f.length}.`)
   if (form === 'haiku' && lines.length % 3) problems.push('The number of lines must be a multiple of 3.')
   if (form === 'couplets' && lines.length % 2) problems.push('The number of lines must be even.')
   if (!measured(lang)) return { lines: out, problems }
@@ -159,7 +160,7 @@ export function check(lines, form, lang) {
     l.ok = Math.abs(l.count - l.target) <= f.slack
     if (!l.ok) problems.push(`Line ${i + 1} ("${l.text}") has ${l.count} ${unit} and needs ${l.target}.`)
   })
-  const scheme = f.scheme || (form === 'couplets' ? lines.map((_, i) => i >> 1).map(String) : null)
+  const scheme = part || f.scheme || (form === 'couplets' ? lines.map((_, i) => i >> 1).map(String) : null)
   if (scheme) {
     out.forEach((l, i) => {
       const j = [...scheme].findIndex((s, k) => k < i && s === scheme[i])

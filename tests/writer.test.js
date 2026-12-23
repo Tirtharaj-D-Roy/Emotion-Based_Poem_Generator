@@ -23,24 +23,43 @@ test('model replies are read even when wrapped in extra text', () => {
   assert.equal(readPoem('{"title":"T"}'), null)
 })
 
-test('a faulty draft is sent back with its faults, and the best one is kept', async t => {
-  const good = { title: 'Lock', stanzas: [['three in the morning', 'all the coats turn into men', 'I count my own breath'], ['the lift stops, lights blink', 'my heart climbs the stairs instead', 'two floors at a time']] }
-  const bad = { title: 'Lock', stanzas: [['three', ...good.stanzas[0].slice(1)], good.stanzas[1]] }
-  const replies = [JSON.stringify(bad), JSON.stringify(good)]
+const haiku = [['four in the kitchen', 'every shirt becomes a man', 'the tap keeps its count'], ['the bus shuts its doors', 'my knees climb the stairs instead', 'one floor at a time']]
+const brief = { text: 'I cannot sleep', from: 'fear', to: 'fear', lang: 'en', form: 'haiku' }
+
+test('the best version of each part is kept, and only the weak part is asked for again', async t => {
+  const replies = [
+    { title: 'Lock', parts: [[['three', 'every shirt becomes a man', 'no'], haiku[0]], [['far too many syllables here', 'my knees climb the stairs instead', 'one floor at a time']]] },
+    { title: 'Other', parts: [[haiku[1]]] },
+  ]
   const sent = []
   t.mock.method(globalThis, 'fetch', async (url, req) => {
-    sent.push(JSON.parse(req.body))
-    return Response.json({ choices: [{ message: { content: replies.shift() } }] })
+    sent.push(JSON.parse(req.body).messages.at(-1).content)
+    return Response.json({ choices: [{ message: { content: JSON.stringify(replies.shift()) } }] })
   })
   const drafts = []
-  const brief = { text: 'I cannot sleep', from: 'fear', to: 'fear', lang: 'en', form: 'haiku' }
   const poem = await writeWithAI({ provider: 'groq', key: 'k', model: '' }, brief, d => drafts.push(d.problems.length))
   assert.deepEqual(drafts, [1, 0])
-  assert.deepEqual(poem.stanzas, good.stanzas)
-  assert.match(sent[1].messages.at(-1).content, /Line 1 \("three"\) has 1 syllables and needs 5/)
+  assert.deepEqual(poem, { title: 'Lock', stanzas: haiku, problems: [] })
+  assert.match(sent[1], /Part 1 \(finished\)/)
+  assert.match(sent[1], /has 8 syllables and needs 5/)
+  assert.ok(!sent[1].includes('versions of part 1'))
+})
+
+test('example lines are never passed off as new ones', async t => {
+  const copied = ['three in the morning', 'all the coats turn into men', 'I count my own breath']
+  t.mock.method(globalThis, 'fetch', async () => Response.json({ choices: [{ message: { content: JSON.stringify({ title: 'x', parts: [[copied], [haiku[1]]] }) } }] }))
+  await assert.rejects(writeWithAI({ provider: 'groq', key: 'k' }, brief, () => {}), /did not return a poem/)
+})
+
+test('a sonnet is built from three quatrains and a couplet', async t => {
+  const q = ['a b day', 'c d night', 'e f way', 'g h light']
+  t.mock.method(globalThis, 'fetch', async () => Response.json({ choices: [{ message: { content: JSON.stringify({ title: 'S', parts: [[q], [q], [q], [['i day', 'j way']]] }) } }] }))
+  const poem = await writeWithAI({ provider: 'groq', key: 'k' }, { ...brief, form: 'sonnet' }, () => {}, 1)
+  assert.deepEqual(poem.stanzas.map(s => s.length), [4, 4, 4, 2])
+  assert.ok(poem.problems.every(p => !p.includes('rhyme')))
 })
 
 test('errors say what to do', async t => {
   t.mock.method(globalThis, 'fetch', async () => new Response('', { status: 401 }))
-  await assert.rejects(writeWithAI({ provider: 'groq', key: 'bad' }, { text: 'x', from: 'joy', to: 'joy', lang: 'en', form: 'haiku' }, () => {}), /key was not accepted/)
+  await assert.rejects(writeWithAI({ provider: 'groq', key: 'bad' }, brief, () => {}), /key was not accepted/)
 })

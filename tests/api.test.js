@@ -2,8 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { GET, POST } from '../api/poem.js'
 
-const brief = { text: 'the house is too quiet', from: 'sadness', to: 'sadness', lang: 'en', form: 'haiku' }
+const brief = { text: 'the house is too quiet', from: 'joy', to: 'joy', lang: 'en', form: 'haiku' }
 const good = { title: 'Quiet', stanzas: [['your number still saved', 'I type hello, then I let', 'the screen go to sleep'], ['rain on the window', 'even the glass has given', 'up holding it in']] }
+const parts = { title: 'Quiet', parts: good.stanzas.map(s => [s]) }
 let visitor = 0
 const post = (body, headers = {}) => POST(new Request('https://poems.test/api/poem', {
   method: 'POST', body: JSON.stringify(body), headers: { host: 'poems.test', origin: 'https://poems.test', 'x-real-ip': String(visitor++), ...headers },
@@ -21,7 +22,7 @@ test('without a key the site says so and nothing breaks', async () => {
 
 test('a poem is streamed and the key never reaches the visitor', async t => {
   process.env.GROQ_API_KEY = 'secret-key'
-  groq(t, (_, req) => { assert.equal(req.headers.Authorization, 'Bearer secret-key'); return good })
+  groq(t, (_, req) => { assert.equal(req.headers.Authorization, 'Bearer secret-key'); return parts })
   const text = await (await post(brief)).text()
   assert.ok(!text.includes('secret-key'))
   const events = text.trim().split('\n').map(l => JSON.parse(l))
@@ -31,7 +32,7 @@ test('a poem is streamed and the key never reaches the visitor', async t => {
 
 test('when one model is at its limit the other takes over', async t => {
   const tried = []
-  groq(t, b => { tried.push(b.model); return b.model.includes('120b') ? 429 : good })
+  groq(t, b => { tried.push(b.model); return b.model.includes('120b') ? 429 : parts })
   assert.match(await (await post(brief)).text(), /"poem":\{"title":"Quiet"/)
   assert.deepEqual(tried, ['openai/gpt-oss-120b', 'openai/gpt-oss-20b'])
 })
@@ -48,7 +49,7 @@ test('one line can be rewritten, and lines that break the metre are dropped', as
 })
 
 test('misuse is refused before Groq is called', async t => {
-  const f = groq(t, () => good)
+  const f = groq(t, () => parts)
   assert.equal((await post(brief, { origin: 'https://elsewhere.test' })).status, 403)
   assert.equal((await post({ ...brief, form: 'constructor' })).status, 400)
   assert.equal((await post({ ...brief, text: 'x'.repeat(601) })).status, 400)
