@@ -22,7 +22,7 @@ export const BUILT_IN = { languages: ['en', 'hi', 'es'], forms: ['couplets', 'ha
 export const PROVIDERS = {
   site: { name: 'AI poet (nothing to set up)' },
   device: { name: 'Built-in poet (nothing leaves this device)' },
-  groq: { name: 'Your own Groq key (free)', url: 'https://api.groq.com/openai/v1', model: 'openai/gpt-oss-120b', keys: 'https://console.groq.com/keys', extra: { reasoning_effort: 'medium' } },
+  groq: { name: 'Your own Groq key (free)', url: 'https://api.groq.com/openai/v1', model: 'openai/gpt-oss-120b', keys: 'https://console.groq.com/keys', extra: { reasoning_effort: 'low', max_completion_tokens: 4000 } },
   gemini: { name: 'Your own Gemini key (free)', url: 'https://generativelanguage.googleapis.com/v1beta/openai', model: 'gemini-flash-latest', keys: 'https://aistudio.google.com/apikey' },
   openai: { name: 'Your own OpenAI key (paid)', url: 'https://api.openai.com/v1', model: 'gpt-4.1-mini', keys: 'https://platform.openai.com/api-keys' },
   ollama: { name: 'Ollama on your computer', url: 'http://localhost:11434/v1', model: 'qwen2.5:7b' },
@@ -174,9 +174,9 @@ async function writeInParts(ai, brief, onDraft, rounds) {
         role: 'user',
         content: `${subject(brief)}
 Form: ${SHAPE[form]}, in ${schemes.length} parts. Each part is ${says}.
-Metre: ${METRE[form][lang] || 'Keep every line about the same length.'} Count each line before you answer. This matters most.
+Metre: ${METRE[form][lang] || 'Keep every line about the same length.'} Lines that miss it are thrown away.
 ${shown.length ? `Examples of the metre only. Do not reuse their words or images:\n${shown.map(e => e.join(' / ')).join('\n')}\n` : ''}${settled.concat(tries).join('\n')}
-Write ${n === 1 ? 4 : 6} different versions of ${open.map(i => `part ${i + 1} (${jobs[i]})`).join(', ')}. All versions belong to one poem about the same scene, so any version of one part can follow any version of another. Use different rhyme words in each version.
+Write ${n === 1 ? 6 : 8} different versions of ${open.map(i => `part ${i + 1} (${jobs[i]})`).join(', ')}. All versions belong to one poem about the same scene, so any version of one part can follow any version of another. Use different rhyme words in each version.
 JSON: {"title": "2 to 4 words", ${open.map(i => `"part${i + 1}": ["${Array(schemes[i].length).fill('line').join(' / ')}", ...]`).join(', ')}}. Each string is one version, with " / " between its lines.`,
       }]), schemes)
     } catch (e) {
