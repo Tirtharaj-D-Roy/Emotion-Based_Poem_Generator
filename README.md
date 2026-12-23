@@ -2,6 +2,8 @@
 
 Write how you feel. The page reads the emotion, changes colour with it, and writes you a poem in English, Hindi, Spanish and more.
 
+**[Try it live](https://poem-generator-tirtharaj.vercel.app)**
+
 ![Typing a feeling turns the page the colour of that emotion](docs/feeling.jpg)
 
 An AI poet writes about your exact words, and has to pass a metre check before the poem counts. If it is busy or not set up, a built-in poet writes instead.
