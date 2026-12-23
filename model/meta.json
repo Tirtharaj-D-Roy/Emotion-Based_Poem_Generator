@@ -1,0 +1,72 @@
+{
+ "emotions": [
+  "joy",
+  "love",
+  "gratitude",
+  "hope",
+  "sadness",
+  "anger",
+  "fear",
+  "wonder"
+ ],
+ "buckets": 65536,
+ "step": 0.05749385058879852,
+ "bias": [
+  -1.91056,
+  -2.18541,
+  -2.78552,
+  -2.64272,
+  -2.21752,
+  -1.85623,
+  -2.27304,
+  -1.57603
+ ],
+ "cuts": [
+  0.48,
+  0.44,
+  0.54,
+  0.36,
+  0.5,
+  0.46,
+  0.46,
+  0.5
+ ],
+ "test": {
+  "english": {
+   "examples": 5427,
+   "f1": {
+    "joy": 0.685,
+    "love": 0.617,
+    "gratitude": 0.909,
+    "hope": 0.531,
+    "sadness": 0.497,
+    "anger": 0.535,
+    "fear": 0.418,
+    "wonder": 0.407
+   },
+   "macro_f1": 0.575
+  },
+  "hindi": {
+   "examples": 2020,
+   "f1": {
+    "joy": 0.652,
+    "sadness": 0.606,
+    "anger": 0.785,
+    "fear": 0.78,
+    "wonder": 0.75
+   },
+   "macro_f1": 0.715
+  },
+  "spanish": {
+   "examples": 3390,
+   "f1": {
+    "joy": 0.659,
+    "sadness": 0.677,
+    "anger": 0.72,
+    "fear": 0.684,
+    "wonder": 0.586
+   },
+   "macro_f1": 0.665
+  }
+ }
+}

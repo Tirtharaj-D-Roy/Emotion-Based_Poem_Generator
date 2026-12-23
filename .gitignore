@@ -1,0 +1,4 @@
+training/translated.json
+training/cmudict.dict
+__pycache__/
+node_modules/
