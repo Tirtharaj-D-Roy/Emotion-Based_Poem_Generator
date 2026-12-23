@@ -28,8 +28,8 @@ const brief = { text: 'I cannot sleep', from: 'fear', to: 'fear', lang: 'en', fo
 
 test('the best version of each part is kept, and only the weak part is asked for again', async t => {
   const replies = [
-    { title: 'Lock', parts: [[['three', 'every shirt becomes a man', 'no'], haiku[0]], [['far too many syllables here', 'my knees climb the stairs instead', 'one floor at a time']]] },
-    { title: 'Other', parts: [[haiku[1]]] },
+    { title: 'Lock', part1: ['three / every shirt becomes a man / no', haiku[0].join(' / ')], part2: [['far too many syllables here', 'my knees climb the stairs instead', 'one floor at a time']] },
+    { title: 'Other', part2: [haiku[1].join('/')] },
   ]
   const sent = []
   t.mock.method(globalThis, 'fetch', async (url, req) => {
@@ -47,13 +47,13 @@ test('the best version of each part is kept, and only the weak part is asked for
 
 test('example lines are never passed off as new ones', async t => {
   const copied = ['three in the morning', 'all the coats turn into men', 'I count my own breath']
-  t.mock.method(globalThis, 'fetch', async () => Response.json({ choices: [{ message: { content: JSON.stringify({ title: 'x', parts: [[copied], [haiku[1]]] }) } }] }))
+  t.mock.method(globalThis, 'fetch', async () => Response.json({ choices: [{ message: { content: JSON.stringify({ title: 'x', part1: [copied.join(' / ')], part2: [haiku[1].join(' / ')] }) } }] }))
   await assert.rejects(writeWithAI({ provider: 'groq', key: 'k' }, brief, () => {}), /did not return a poem/)
 })
 
 test('a sonnet is built from three quatrains and a couplet', async t => {
   const q = ['a b day', 'c d night', 'e f way', 'g h light']
-  t.mock.method(globalThis, 'fetch', async () => Response.json({ choices: [{ message: { content: JSON.stringify({ title: 'S', parts: [[q], [q], [q], [['i day', 'j way']]] }) } }] }))
+  t.mock.method(globalThis, 'fetch', async () => Response.json({ choices: [{ message: { content: JSON.stringify({ title: 'S', part1: [q], part2: [q], part3: [q.join(' / ')], part4: ['i day / j way'] }) } }] }))
   const poem = await writeWithAI({ provider: 'groq', key: 'k' }, { ...brief, form: 'sonnet' }, () => {}, 1)
   assert.deepEqual(poem.stanzas.map(s => s.length), [4, 4, 4, 2])
   assert.ok(poem.problems.every(p => !p.includes('rhyme')))

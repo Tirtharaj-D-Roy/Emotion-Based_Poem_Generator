@@ -65,9 +65,9 @@ const METRE = {
 }
 // The parts of a poem that can be written and checked on their own.
 const PARTS = {
-  couplets: { size: 2, schemes: ['AA', 'AA', 'AA', 'AA'], stanzas: [[0, 1], [2, 3]], says: 'a rhyming couplet', jobs: ['the scene, with one object from their words', 'what that object does or remembers', 'something small shifts', 'a last image that lands'] },
-  haiku: { size: 3, schemes: ['ABC', 'ABC'], stanzas: [[0], [1]], says: 'one haiku of 3 lines', jobs: ['the scene, with one object from their words', 'the same scene a moment later'] },
-  sonnet: { size: 4, schemes: ['ABAB', 'ABAB', 'ABAB', 'AA'], stanzas: [[0], [1], [2], [3]], says: '4 lines rhymed ABAB (part 4 is 2 lines rhymed AA)', jobs: ['the scene, with one object from their words', 'what it holds or remembers', 'something shifts', 'a last image that lands'] },
+  couplets: { schemes: ['AA', 'AA', 'AA', 'AA'], stanzas: [[0, 1], [2, 3]], says: 'a rhyming couplet', jobs: ['the scene, with one object from their words', 'what that object does or remembers', 'something small shifts', 'a last image that lands'] },
+  haiku: { schemes: ['ABC', 'ABC'], stanzas: [[0], [1]], says: 'one haiku of 3 lines', jobs: ['the scene, with one object from their words', 'the same scene a moment later'] },
+  sonnet: { schemes: ['ABAB', 'ABAB', 'ABAB', 'AA'], stanzas: [[0], [1], [2], [3]], says: '4 lines rhymed ABAB (part 4 is 2 lines rhymed AA)', jobs: ['the scene, with one object from their words', 'what it holds or remembers', 'something shifts', 'a last image that lands'] },
 }
 const SHAPE = {
   couplets: 'rhyming couplets', haiku: 'haiku', sonnet: 'a sonnet rhymed ABAB CDCD EFEF GG', free: 'free verse',
@@ -136,18 +136,28 @@ export async function ask(ai, chat) {
 }
 
 // Several versions of every part come back at once, and the checker keeps the best of each.
-function readParts(reply) {
+function readParts(reply, schemes) {
   const body = reply.replace(/<think>[\s\S]*?<\/think>/g, '')
   let found
   try { found = JSON.parse(body.slice(body.indexOf('{'), body.lastIndexOf('}') + 1)) } catch { return null }
-  const lines = v => (v && typeof v === 'object' ? Object.values(v).flatMap(lines) : String(v ?? '').split(/\n| \/ /)).map(l => l.trim()).filter(Boolean)
-  const parts = Object.values(Object(found?.parts)).map(p => Object.values(Object(p)).map(lines))
-  return parts.length ? { title: String(found.title || '').trim(), parts } : null
+  const leaves = v => v && typeof v === 'object' ? Object.values(v).flatMap(leaves) : typeof v === 'string' ? [v] : []
+  const versions = schemes.map((scheme, i) => {
+    const out = []
+    let loose = []
+    for (const text of leaves(found[`part${i + 1}`])) {
+      const lines = text.split(/\n|\s*\/\s*/).map(l => l.trim()).filter(Boolean)
+      if (lines.length > 1) out.push(lines) // a whole version in one string, as asked
+      else loose.push(...lines) // or one line at a time
+      if (loose.length === scheme.length) { out.push(loose); loose = [] }
+    }
+    return out
+  })
+  return { title: String(found.title || '').trim(), versions }
 }
 
 async function writeInParts(ai, brief, onDraft, rounds) {
   const { lang, form } = brief
-  const { size, schemes, stanzas, says, jobs } = PARTS[form]
+  const { schemes, stanzas, says, jobs } = PARTS[form]
   const shown = examples(brief)
   const taken = new Set(shown.flat())
   const best = schemes.map(() => null)
@@ -165,22 +175,21 @@ Form: ${SHAPE[form]}, in ${schemes.length} parts. Each part is ${says}.
 Metre: ${METRE[form][lang] || 'Keep every line about the same length.'} Count each line before you answer. This matters most.
 ${shown.length ? `Examples of the metre only. Do not reuse their words or images:\n${shown.map(e => e.join(' / ')).join('\n')}\n` : ''}${settled.concat(tries).join('\n')}
 Write ${n === 1 ? 4 : 6} different versions of ${open.map(i => `part ${i + 1} (${jobs[i]})`).join(', ')}. All versions belong to one poem about the same scene, so any version of one part can follow any version of another. Use different rhyme words in each version.
-JSON: {"title": "2 to 4 words", "parts": [[["line", "line"], ["line", "line"]], ...]} with one list of versions for each part you were asked for, in that order.`,
-      }]))
+JSON: {"title": "2 to 4 words", ${open.map(i => `"part${i + 1}": ["${Array(schemes[i].length).fill('line').join(' / ')}", ...]`).join(', ')}}. Each string is one version, with " / " between its lines.`,
+      }]), schemes)
     } catch (e) {
       if (best.every(Boolean)) break // a later round failing should not lose a finished poem
       throw e
     }
     title ||= reply?.title || ''
-    const all = reply?.parts.length === schemes.length // some models send every part back, not just the open ones
-    open.forEach((part, k) => {
+    for (const part of open) {
       const scheme = schemes[part]
-      for (const lines of reply?.parts[all ? part : k] || []) {
-        if (lines.length !== (scheme.length || size) || lines.some(l => taken.has(l))) continue
+      for (const lines of reply?.versions[part] || []) {
+        if (lines.length !== scheme.length || lines.some(l => taken.has(l))) continue
         const { problems } = check(lines, form, lang, scheme)
         if (!best[part] || problems.length < best[part].problems.length) best[part] = { lines, problems }
       }
-    })
+    }
     const poem = best.every(Boolean) ? { title, stanzas: stanzas.map(s => s.flatMap(i => best[i].lines)) } : null
     const problems = poem ? check(poem.stanzas.flat(), form, lang).problems : ['Some parts are missing.']
     onDraft({ n, problems, poem })

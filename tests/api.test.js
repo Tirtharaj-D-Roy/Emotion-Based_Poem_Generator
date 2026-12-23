@@ -4,7 +4,7 @@ import { GET, POST } from '../api/poem.js'
 
 const brief = { text: 'the house is too quiet', from: 'joy', to: 'joy', lang: 'en', form: 'haiku' }
 const good = { title: 'Quiet', stanzas: [['your number still saved', 'I type hello, then I let', 'the screen go to sleep'], ['rain on the window', 'even the glass has given', 'up holding it in']] }
-const parts = { title: 'Quiet', parts: good.stanzas.map(s => [s]) }
+const parts = { title: 'Quiet', part1: [good.stanzas[0].join(' / ')], part2: [good.stanzas[1].join(' / ')] }
 let visitor = 0
 const post = (body, headers = {}) => POST(new Request('https://poems.test/api/poem', {
   method: 'POST', body: JSON.stringify(body), headers: { host: 'poems.test', origin: 'https://poems.test', 'x-real-ip': String(visitor++), ...headers },
