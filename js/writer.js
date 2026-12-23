@@ -132,7 +132,9 @@ export async function ask(ai, chat) {
       : 'Could not reach the AI service. Check your connection.')
   }
   if (!res.ok) throw Object.assign(new Error(REASONS[res.status] || `The AI service returned an error (${res.status}).`), { status: res.status })
-  return (await res.json()).choices?.[0]?.message?.content || ''
+  const out = await res.json()
+  globalThis.lastReply = { finish: out.choices?.[0]?.finish_reason, usage: out.usage, model: ai.model, head: (out.choices?.[0]?.message?.content || '').slice(0, 900) }
+  return out.choices?.[0]?.message?.content || ''
 }
 
 // Several versions of every part come back at once, and the checker keeps the best of each.
@@ -192,7 +194,7 @@ JSON: {"title": "2 to 4 words", ${open.map(i => `"part${i + 1}": ["${Array(schem
     }
     const poem = best.every(Boolean) ? { title, stanzas: stanzas.map(s => s.flatMap(i => best[i].lines)) } : null
     const problems = poem ? check(poem.stanzas.flat(), form, lang).problems : ['Some parts are missing.']
-    onDraft({ n, problems, poem })
+    onDraft({ n, problems, poem, why: globalThis.lastReply })
     if (!problems.length) return { ...poem, problems }
   }
   if (!best.every(Boolean)) throw new Error('The model did not return a poem. Try again, or pick another model.')
